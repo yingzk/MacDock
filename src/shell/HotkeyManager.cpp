@@ -24,9 +24,9 @@ constexpr int kIdQuickSearch = 9114;
 void SendHarmlessMaskKey() {
     INPUT inp[2]{};
     inp[0].type = INPUT_KEYBOARD;
-    inp[0].ki.wVk = VK_F24;
+    inp[0].ki.wVk = hotkey_logic::WinChordMaskVk();
     inp[1].type = INPUT_KEYBOARD;
-    inp[1].ki.wVk = VK_F24;
+    inp[1].ki.wVk = hotkey_logic::WinChordMaskVk();
     inp[1].ki.dwFlags = KEYEVENTF_KEYUP;
     SendInput(2, inp, sizeof(INPUT));
 }
@@ -373,7 +373,7 @@ LRESULT CALLBACK HotkeyManager::LowLevelKeyboardProc(int nCode, WPARAM wParam, L
         s_instance->m_winMaskSentForChord.store(maskSent, std::memory_order_release);
         s_instance->m_requireFreshWinDown.store(reqFreshWin, std::memory_order_release);
 
-        // 1. Item 9：适配 Win+1..9 快捷切换 Dock 应用槽位（发无害 VK_F24 掩码防弹开始菜单且绝不卡 Win 键）
+        // 1. Item 9：适配 Win+1..9 快捷切换 Dock 应用槽位（每次按住 Win 只发送一次掩码，避免松开时弹出开始菜单）
         if (s_instance->m_winDigitSwitchEnabled.load(std::memory_order_acquire) &&
             kb->vkCode >= '1' && kb->vkCode <= '9') {
             const uint32_t digit = kb->vkCode - '0';

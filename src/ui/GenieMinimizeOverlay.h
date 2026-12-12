@@ -10,11 +10,7 @@
 class CompositionHost;
 class GraphicsDevice;
 
-// 1:1 macOS 神奇效果（Genie Effect）高性能硬件加速窗口收敛引擎（v3.2 极速重写）：
-// • 桌面极速 BitBlt 捕获（< 1.5ms，仅在被遮挡时回退 PrintWindow）+ D2D1_ALPHA_MODE_IGNORE（零 CPU 像素遍历）
-// • 紧凑包围盒动态裁剪画布 + 0.68× 渲染分辨率硬件上采样（填充带宽降低 6~12 倍，告别 4K 全屏重绘卡顿）
-// • 彻底移除抖动的 WM_TIMER，由 DockWindow::Step()（DCompositionWaitForCompositorClock 60~240Hz VSync）原生驱动
-// • 异步 ShowWindowAsync 最小化并后置计时起点，首帧零卡顿、全程顺滑不掉帧
+// Render a captured window into a deforming D3D mesh during minimize and restore.
 class GenieMinimizeOverlay {
 public:
     using WakeCallback = std::function<void()>;
@@ -75,7 +71,6 @@ private:
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     static IconBitmap CaptureHwndFast(HWND hwnd, RECT& outRect, bool allowPrintWindowFallback);
-    static IconBitmap SynthesizeFallbackSnap(int width, int height);
     static RECT ResolveRestoreTargetRect(HWND hwnd, const RECT& fallbackRect, HMONITOR fallbackMon);
     bool EnsureD3DPipeline();
     bool EnsureRenderTargets(int width, int height);
@@ -88,7 +83,7 @@ private:
     bool StartAnimation(IconBitmap bmp, const RECT& srcScreenRect, int targetScreenX, int targetScreenY,
                         HMONITOR monitor, HWND hwndToMinimizeAfterCapture, bool reverse,
                         HWND hwndToRestoreOnFinish);
-    void RenderFrame(float t);
+    bool RenderFrame(float t);
     void StopAnimation();
     void ReleaseGpuTargets();
 
