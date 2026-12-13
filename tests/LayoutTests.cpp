@@ -1780,16 +1780,9 @@ void TestV349EightRequirementsAndRegressions() {
         CHECK(cfg.genieDurationSec >= 0.45f && cfg.genieDurationSec <= 0.65f);
     }
 
-    // 4) 问题反馈截图压缩 + Base64 + 预览生成实测（优先相对路径探测，缺失则在沙箱内实时生成有效 WIC JPEG 保证跨机器可运行）
+    // 4) 问题反馈截图压缩 + Base64 + 预览生成实测（在沙箱内实时生成有效 WIC JPEG，保证跨机器可运行）
     {
-        std::wstring sampleImg = Str::ResolveBundledPath(L"website\\assets\\hero-desktop.jpg");
-        if (sampleImg.empty()) {
-            const std::filesystem::path relCand = std::filesystem::path(L"website") / L"assets" / L"hero-desktop.jpg";
-            std::error_code ec;
-            if (std::filesystem::exists(relCand, ec)) {
-                sampleImg = relCand.wstring();
-            }
-        }
+        std::wstring sampleImg;
         if (sampleImg.empty()) {
             const std::wstring genPath = (std::filesystem::path(g_sandboxDir) / L"synthetic_hero.jpg").wstring();
             winrt::com_ptr<IWICImagingFactory> wic;

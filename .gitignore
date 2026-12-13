@@ -23,9 +23,7 @@ promo/renderer_v34/*.jpg
 promo/renderer_v34/*.bat
 promo/renderer_v34/real_icons/
 promo/renderer_v34/preview_frames/
-website/downloads/*.exe
-website/downloads/*.zip
-website/assets/*.mp4
+website/
 
 # Private local notes & internal agent workspace memory
 GEMINI.md

@@ -1304,11 +1304,8 @@ void WallpaperManager::RefreshCatalog(const std::wstring& customDir) {
         }
         if (!IsValidCached4KFile(we.path)) {
             const std::wstring localBuiltIn4k = BuiltInWallpaperDir() + L"\\" + def.id + L".jpg";
-            const std::wstring localRepo4k = Str::ResolveBundledPath(std::wstring(L"website\\wallpapers\\") + def.id + L".jpg");
             if (IsValidCached4KFile(localBuiltIn4k)) {
                 CopyFileW(localBuiltIn4k.c_str(), we.path.c_str(), FALSE);
-            } else if (!localRepo4k.empty() && IsValidCached4KFile(localRepo4k)) {
-                CopyFileW(localRepo4k.c_str(), we.path.c_str(), FALSE);
             }
         }
         we.isDownloaded = IsValidCached4KFile(we.path);

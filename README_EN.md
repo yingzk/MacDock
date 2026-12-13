@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="website/assets/v4-hero-studio.jpg" alt="MacDock v4.0.2 Banner" width="100%" />
-
 # MacDock v4.0.2 — Native C++20 Liquid Glass macOS Desktop Suite for Windows
 
 **Zero Electron · Zero WebView · ~4.8 MB Core Static Binary · Ultra-Low Idle Overhead · 60–240 Hz Physical Springs**

@@ -9,16 +9,13 @@ param(
     [string]$ReleaseNotes = '',
     [string]$SignThumbprint = $env:MACDOCK_SIGN_THUMBPRINT,
     [switch]$Clean,
-    [switch]$SkipWebsiteSync,
     [switch]$InstallLive
 )
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $dist = Join-Path $root 'dist'
-$webDl = Join-Path $root 'website\downloads'
 New-Item -ItemType Directory -Force $dist | Out-Null
-New-Item -ItemType Directory -Force $webDl | Out-Null
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $verParts = $Version.Split('.')
@@ -249,61 +246,11 @@ if ($setupInfo.Length -ge 25MB) {
 $setupSha = (Get-FileHash $setupOut -Algorithm SHA256).Hash
 $setupMb = "{0:N2} MB" -f ($setupInfo.Length / 1MB)
 
-if (-not $SkipWebsiteSync) {
-    # 6. 同步唯一官方旗舰安装包至 website/downloads 并刷新官网下载信息（不再分发裸 exe / 便携 zip）
-    Get-ChildItem $webDl -File -ErrorAction SilentlyContinue | Remove-Item -Force
-    Copy-Item $setupOut $webDl -Force
-}
 Get-ChildItem $dist -Filter 'MacDock-v*-win64-portable.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
 
-$htmlPath = Join-Path $root 'website\index.html'
 $expectedSetupName = "MacDock-Setup-$Version-x64.exe"
-if ((-not $SkipWebsiteSync) -and (Test-Path $htmlPath)) {
-    $html = Get-Content $htmlPath -Raw -Encoding UTF8
-    $html = [regex]::Replace($html, 'MacDock-Setup-[0-9]+\.[0-9]+\.[0-9]+-x64\.exe', $expectedSetupName)
-    $html = [regex]::Replace($html, 'CHANGELOG-v[0-9]+\.[0-9]+\.[0-9]+\.md', "CHANGELOG-v$Version.md")
-    $html = [regex]::Replace($html, '"softwareVersion":\s*"[0-9]+\.[0-9]+\.[0-9]+"', "`"softwareVersion`": `"$Version`"")
-    $html = [regex]::Replace($html, 'MacDock [0-9]+\.[0-9]+\.[0-9]+', "MacDock $Version")
-    $html = [regex]::Replace($html, 'MacDock v[0-9]+\.[0-9]+\.[0-9]+', "MacDock v$Version")
-    $html = [regex]::Replace($html, '<span class="version-chip"([^>]*)>v[0-9]+\.[0-9]+\.[0-9]+</span>', "<span class=`"version-chip`"`$1>v$Version</span>")
-    $html = [regex]::Replace($html, '<span class="intro-ver"([^>]*)>[0-9]+\.[0-9]+\.[0-9]+</span>', "<span class=`"intro-ver`"`$1>$Version</span>")
-    $html = [regex]::Replace($html, '<span class="ver-pill"([^>]*)>v[0-9]+\.[0-9]+\.[0-9]+</span>', "<span class=`"ver-pill`"`$1>v$Version</span>")
-    $html = [regex]::Replace($html, '>[0-9]+\.[0-9]+\.[0-9]+ 旗舰升级<', ">$Version 旗舰升级<")
-    $html = [regex]::Replace($html, '立即下载 [0-9]+\.[0-9]+\.[0-9]+', "立即下载 $Version")
-    $html = [regex]::Replace($html, '前往夸克网盘下载 v[0-9]+\.[0-9]+\.[0-9]+ 官方安装包', "前往夸克网盘下载 v$Version 官方安装包")
-    $html = [regex]::Replace($html, '前往百度网盘下载 v[0-9]+\.[0-9]+\.[0-9]+ 官方安装包', "前往百度网盘下载 v$Version 官方安装包")
-    $html = [regex]::Replace($html, '跳转夸克网盘获取 v[0-9]+\.[0-9]+\.[0-9]+', "跳转夸克网盘获取 v$Version")
-    $html = [regex]::Replace($html, '跳转百度网盘获取 v[0-9]+\.[0-9]+\.[0-9]+', "跳转百度网盘获取 v$Version")
-    $html = [regex]::Replace($html, 'id="heroSetupMeta">v[0-9]+\.[0-9]+\.[0-9]+', "id=`"heroSetupMeta`">v$Version")
-    $html = [regex]::Replace($html, 'id="heroBaiduMeta">v[0-9]+\.[0-9]+\.[0-9]+', "id=`"heroBaiduMeta`">v$Version")
-    $html = [regex]::Replace($html, 'id="heroZipMeta">v[0-9]+\.[0-9]+\.[0-9]+', "id=`"heroZipMeta`">v$Version")
-    $html = [regex]::Replace($html, 'WHAT''S NEW IN [0-9]+\.[0-9]+\.[0-9]+', "WHAT'S NEW IN $Version")
-    $html = [regex]::Replace($html, 'COMPLETE SUITE · V[0-9]+\.[0-9]+\.[0-9]+', "COMPLETE SUITE · V$Version")
-    $html = [regex]::Replace($html, 'OFFICIAL KEYNOTE FILM · V[0-9]+\.[0-9]+\.[0-9]+', "OFFICIAL KEYNOTE FILM · V$Version")
-    $html = [regex]::Replace($html, 'MAC DOCK [0-9]+\.[0-9]+\.[0-9]+ · FINAL FLAGSHIP', "MAC DOCK $Version · FINAL FLAGSHIP")
-    $html = [regex]::Replace($html, '⚡ [0-9]+\.[0-9]+\.[0-9]+ 全部核心升级', "⚡ $Version 全部核心升级")
-    $html = [regex]::Replace($html, '立即获取 [0-9]+\.[0-9]+\.[0-9]+ 安装包', "立即获取 $Version 安装包")
-    $html = [regex]::Replace($html, 'NATIVE C\+\+20 ENGINE · V[0-9]+\.[0-9]+\.[0-9]+', "NATIVE C++20 ENGINE · V$Version")
-    $html = [regex]::Replace($html, '<code id="shaSetup">[0-9A-F]+</code>', "<code id=`"shaSetup`">$setupSha</code>")
-    $html = [regex]::Replace($html, '(<(?:span|div)[^>]*id="dlSetupSize"[^>]*>).*?(</(?:span|div)>)', "`$1大小：<strong>$setupMb</strong> ($("{0:N0}" -f $setupInfo.Length) 字节) · 旗舰图形向导 · 自动保留历史 Dock 固定栏`$2")
-    $verCompact = $Version -replace '\.', ''
-    $html = [regex]::Replace($html, '(/styles\.css\?v=)[A-Za-z0-9._-]+', "`${1}$verCompact")
-    $html = [regex]::Replace($html, '(/app\.js\?v=)[A-Za-z0-9._-]+', "`${1}$verCompact")
-    $html = [regex]::Replace($html, '(/assets/app-icon\.png\?v=)[A-Za-z0-9._-]+', "`${1}$verCompact")
-    $html = [regex]::Replace($html, '(/favicon\.png\?v=)[A-Za-z0-9._-]+', "`${1}$verCompact")
-    $html = [regex]::Replace($html, '(/apple-touch-icon\.png\?v=)[A-Za-z0-9._-]+', "`${1}$verCompact")
-    [System.IO.File]::WriteAllText($htmlPath, $html, $utf8NoBom)
-}
 
-$appJsPath = Join-Path $root 'website\app.js'
-if ((-not $SkipWebsiteSync) -and (Test-Path $appJsPath)) {
-    Sync-RegexInFile $appJsPath @{
-        'MacDock-Setup-[0-9]+\.[0-9]+\.[0-9]+-x64\.exe' = $expectedSetupName
-        '/\* v[0-9]+\.[0-9]+\.[0-9]+-quark-sync \*/'     = "/* v$Version-quark-sync */"
-    }
-}
-
-# 自动同步生成官网唯一更新源清单 website/version.json（优先从 changelogs\CHANGELOG-v<ver>.md 提取摘要，避免写死旧版本文案）
+# 生成更新源清单 dist/version.json（官网已移出仓库，发布时需手动上传到官网根目录；优先从 changelogs\CHANGELOG-v<ver>.md 提取摘要）
 $effectiveNotes = $ReleaseNotes
 if ([string]::IsNullOrWhiteSpace($effectiveNotes)) {
     $changelogPath = Join-Path $root "changelogs\CHANGELOG-v$Version.md"
@@ -334,8 +281,7 @@ if ([string]::IsNullOrWhiteSpace($effectiveNotes)) {
     }
 }
 
-if (-not $SkipWebsiteSync) {
-$verJsonPath = Join-Path $root 'website\version.json'
+$verJsonPath = Join-Path $dist 'version.json'
 $verPayload = [ordered]@{
     version           = $Version
     tag_name          = "v$Version"
@@ -360,25 +306,7 @@ $verPayload = [ordered]@{
     )
 } | ConvertTo-Json -Depth 5
 [System.IO.File]::WriteAllText($verJsonPath, $verPayload, $utf8NoBom)
-
-# 6.5 官网唯一官方旗舰安装包强一致性审计（严防旧版包名或便携包残留！）
-if (-not (Test-Path (Join-Path $webDl $expectedSetupName))) {
-    throw "ERROR: website/downloads missing expected $expectedSetupName!"
-}
-$dlFiles = Get-ChildItem $webDl -File
-if ($dlFiles.Count -ne 1 -or $dlFiles[0].Name -ne $expectedSetupName) {
-    throw "ERROR: website/downloads must contain ONLY $expectedSetupName, found: $($dlFiles.Name -join ', ')"
-}
-$verifyHtml = Get-Content $htmlPath -Raw -Encoding UTF8
-$setupMatches = [regex]::Matches($verifyHtml, 'MacDock-Setup-[0-9]+\.[0-9]+\.[0-9]+-x64\.exe') | ForEach-Object { $_.Value } | Select-Object -Unique
-$zipMatches   = [regex]::Matches($verifyHtml, 'MacDock-v[0-9]+\.[0-9]+\.[0-9]+-win64-portable\.zip') | ForEach-Object { $_.Value } | Select-Object -Unique
-if (($setupMatches -join ',') -ne $expectedSetupName -or $zipMatches.Count -gt 0) {
-    throw "ERROR: website/index.html package filename mismatch! setup=[$($setupMatches -join ',')] staleZip=[$($zipMatches -join ',')]"
-}
-Write-Host "Website Package Audit Passed: ONLY $expectedSetupName 100% unified across downloads/, index.html & version.json!" -ForegroundColor Green
-} else {
-    Write-Host "SkipWebsiteSync active: preserved existing website/ manifests while validating dist/ installer." -ForegroundColor DarkCyan
-}
+Write-Host "Update manifest : $verJsonPath (upload to the website root manually)" -ForegroundColor Cyan
 
 Write-Host "Official Installer : $setupOut ($setupMb, $($setupInfo.Length) bytes) | SHA256=$setupSha" -ForegroundColor Cyan
 

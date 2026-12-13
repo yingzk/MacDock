@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="website/assets/v4-hero-studio.jpg" alt="MacDock v4.0.2 旗舰封面" width="100%" />
-
 # MacDock v4.0.2 — Windows 原生高刷液态玻璃 macOS 桌面套件
 
 **纯原生 C++20 · Direct3D 11 · Direct2D 1.1 · Windows.UI.Composition · 零 Electron · 主程序 ~4.8 MB · 低静默开销**
@@ -99,7 +97,6 @@
   - `src/shell/`：原生任务栏管理、自宿主 `--watchdog` 防砖守护、外置 `compat_rules.json` 兼容引擎、全量托盘桥接、通知中心接管与在线更新校验
   - `tools/DynamicIsland/`：独立居中灵动岛常驻子进程源码
   - `installer/`：Apple 光学液态玻璃单文件安装/卸载程序源码
-  - `website/`：官方主页与在线交互演示舞台源码
 
 ---
 
