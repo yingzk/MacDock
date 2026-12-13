@@ -11,6 +11,7 @@
 #include "shell/WorkAreaLogic.h"
 #include "ui/GenieMinimizeOverlay.h"
 #include "ui/GenieShaders.h"
+#include "ui/GenieSnapshotLogic.h"
 
 #ifndef DWMWA_TRANSITIONS_FORCEDISABLED
 #define DWMWA_TRANSITIONS_FORCEDISABLED 3
@@ -22,9 +23,6 @@ constexpr wchar_t kGenieClass[] = L"MacDockGenieOverlay";
 constexpr UINT_PTR kTimerGenieIdleTrim = 1;
 constexpr UINT_PTR kTimerGenieRestoreDwm = 2;
 constexpr UINT kGenieIdleTrimMs = 8000;
-constexpr int kMaxCaptureSide = 1024;
-constexpr int kMaxSurfaceW = 1600;
-constexpr int kMaxSurfaceH = 1000;
 constexpr int kMeshRows = 64;
 constexpr int kMeshCols = 16;
 constexpr int kVertCount = (kMeshRows + 1) * (kMeshCols + 1);
@@ -53,6 +51,20 @@ float SmootherStep(float x) {
 float EaseInOutCubic(float x) {
     const float t = mathx::Clamp(x, 0.0f, 1.0f);
     return (t < 0.5f) ? (4.0f * t * t * t) : (1.0f - std::pow(-2.0f * t + 2.0f, 3.0f) * 0.5f);
+}
+
+template <typename Cache>
+void TrimSnapshotCache(Cache& cache, size_t maxEntries) {
+    constexpr size_t maxBytes = 64 * 1024 * 1024;
+    size_t bytes = 0;
+    for (const auto& entry : cache) bytes += entry.second.bmp.bgra.size();
+    while (cache.size() > maxEntries || bytes > maxBytes) {
+        auto oldest = std::min_element(cache.begin(), cache.end(), [](const auto& a, const auto& b) {
+            return a.second.tickMs < b.second.tickMs;
+        });
+        bytes -= oldest->second.bmp.bgra.size();
+        cache.erase(oldest);
+    }
 }
 
 }  // namespace
@@ -444,10 +456,21 @@ IconBitmap GenieMinimizeOverlay::CaptureHwndFast(HWND hwnd, RECT& outRect, bool 
     if (srcW < 40 || srcH < 40) return bmp;
     outRect = wr;
 
-    const float ratio = std::min(1.0f, static_cast<float>(kMaxCaptureSide) /
-                                           static_cast<float>(std::max(srcW, srcH)));
-    const int dstW = std::max(40, static_cast<int>(std::lround(srcW * ratio)));
-    const int dstH = std::max(30, static_cast<int>(std::lround(srcH * ratio)));
+    const HWND fg = GetForegroundWindow();
+    const bool captureDesktop = fg == hwnd || GetAncestor(fg, GA_ROOTOWNER) == hwnd;
+    if (!captureDesktop && !allowPrintWindowFallback) return bmp;
+    RECT visibleRect = wr;
+    if (captureDesktop) {
+        const int left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        const int top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        const RECT desktop{left, top, left + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                           top + GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+        if (!IntersectRect(&visibleRect, &wr, &desktop)) return bmp;
+    }
+    const int capW = visibleRect.right - visibleRect.left;
+    const int capH = visibleRect.bottom - visibleRect.top;
+    if (capW < 40 || capH < 30) return bmp;
+    const auto [dstW, dstH] = genie_snapshot::PixelSize(capW, capH);
 
     HDC hdcScreen = GetDC(nullptr);
     if (!hdcScreen) return bmp;
@@ -475,30 +498,14 @@ IconBitmap GenieMinimizeOverlay::CaptureHwndFast(HWND hwnd, RECT& outRect, bool 
     SetBrushOrgEx(hdcDst, 0, 0, nullptr);
 
     bool ok = false;
-    const HWND fg = GetForegroundWindow();
-    const bool isUnobscuredForeground = (fg == hwnd) || (GetAncestor(fg, GA_ROOTOWNER) == hwnd);
-    if (isUnobscuredForeground) {
-        const int vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
-        const int vTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        const int vRight = vLeft + GetSystemMetrics(SM_CXVIRTUALSCREEN);
-        const int vBottom = vTop + GetSystemMetrics(SM_CYVIRTUALSCREEN);
-        // 问题 2 修复：窗口拖出屏幕边缘 >16px 时改为与虚拟桌面求交裁剪捕获，绝不再整窗拒捕跳过漏斗！
-        const int capL = std::max<int>(wr.left, vLeft);
-        const int capT = std::max<int>(wr.top, vTop);
-        const int capR = std::min<int>(wr.right, vRight);
-        const int capB = std::min<int>(wr.bottom, vBottom);
-        const int capW = capR - capL;
-        const int capH = capB - capT;
-        if (capW >= 40 && capH >= 30) {
-            if (dstW == capW && dstH == capH) {
-                ok = BitBlt(hdcDst, 0, 0, dstW, dstH, hdcScreen, capL, capT, SRCCOPY) != FALSE;
-            } else {
-                ok = StretchBlt(hdcDst, 0, 0, dstW, dstH, hdcScreen, capL, capT, capW, capH, SRCCOPY) != FALSE;
-            }
-            if (ok) {
-                outRect = {capL, capT, capR, capB};
-            }
+    if (captureDesktop) {
+        if (dstW == capW && dstH == capH) {
+            ok = BitBlt(hdcDst, 0, 0, dstW, dstH, hdcScreen, visibleRect.left, visibleRect.top, SRCCOPY) != FALSE;
+        } else {
+            ok = StretchBlt(hdcDst, 0, 0, dstW, dstH, hdcScreen, visibleRect.left, visibleRect.top,
+                            capW, capH, SRCCOPY) != FALSE;
         }
+        if (ok) outRect = visibleRect;
     }
 
     // 需求 4 核心防线：严禁对 Electron/Chromium (VS Code/ChatGPT/飞书)、UWP/MSIX、Qt/WPS 等硬件加速合成窗口
@@ -518,7 +525,7 @@ IconBitmap GenieMinimizeOverlay::CaptureHwndFast(HWND hwnd, RECT& outRect, bool 
         (wcsstr(capCls, L"CefBrowser") != nullptr);
 
     // 非前台或前台被临时菜单遮挡时，仅对传统 GDI/Win32 窗口使用 PrintWindow(PW_RENDERFULLCONTENT) 离屏补拍！
-    if (!ok && allowPrintWindowFallback && !isGpuUnsafeForPrintWindow && !IsHungAppWindow(hwnd)) {
+    if (!ok && allowPrintWindowFallback && EqualRect(&visibleRect, &wr) && !isGpuUnsafeForPrintWindow && !IsHungAppWindow(hwnd)) {
         BITMAPINFO fullBmi{};
         fullBmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         fullBmi.bmiHeader.biWidth = srcW;
@@ -544,25 +551,8 @@ IconBitmap GenieMinimizeOverlay::CaptureHwndFast(HWND hwnd, RECT& outRect, bool 
         }
     }
 
-    // 二次黑帧防线：过滤捕获到全黑帧（RGB 几乎全 0），避免将全黑纹理贴成顶层黑屏遮罩
-    if (ok && bits) {
-        const auto* px = reinterpret_cast<const uint8_t*>(bits);
-        const size_t totalPx = static_cast<size_t>(dstW) * dstH;
-        const size_t step = std::max<size_t>(1, totalPx / 256);
-        size_t nonBlack = 0;
-        for (size_t i = 0; i < totalPx; i += step) {
-            const uint8_t b = px[i * 4 + 0];
-            const uint8_t g = px[i * 4 + 1];
-            const uint8_t r = px[i * 4 + 2];
-            if (r > 6 || g > 6 || b > 6) {
-                ++nonBlack;
-                if (nonBlack >= 4) break;
-            }
-        }
-        if (nonBlack < 4) {
-            ok = false;
-        }
-    }
+    // Finish batched GDI writes before reading the DIB memory on the CPU.
+    if (ok) ok = GdiFlush() && genie_snapshot::HasWindowContent(static_cast<const uint32_t*>(bits), dstW, dstH);
 
     if (ok) {
         bmp.width = dstW;
@@ -575,34 +565,6 @@ IconBitmap GenieMinimizeOverlay::CaptureHwndFast(HWND hwnd, RECT& outRect, bool 
     DeleteObject(hbmDst);
     DeleteDC(hdcDst);
     ReleaseDC(nullptr, hdcScreen);
-    return bmp;
-}
-
-IconBitmap GenieMinimizeOverlay::SynthesizeFallbackSnap(int width, int height) {
-    IconBitmap bmp;
-    const int w = std::clamp(width, 240, 480);
-    const int h = std::clamp(height, 160, 320);
-    bmp.width = w;
-    bmp.height = h;
-    bmp.bgra.resize(static_cast<size_t>(w) * h * 4);
-    for (int y = 0; y < h; ++y) {
-        const float fy = static_cast<float>(y) / static_cast<float>(std::max(1, h - 1));
-        const bool titleBar = (y < 28);
-        for (int x = 0; x < w; ++x) {
-            const bool border = (x == 0 || x == w - 1 || y == 0 || y == h - 1);
-            uint8_t r = static_cast<uint8_t>(titleBar ? 48 : (34 + fy * 14));
-            uint8_t g = static_cast<uint8_t>(titleBar ? 54 : (38 + fy * 16));
-            uint8_t b = static_cast<uint8_t>(titleBar ? 66 : (48 + fy * 20));
-            if (border) {
-                r = 128; g = 136; b = 152;
-            }
-            const size_t idx = (static_cast<size_t>(y) * w + x) * 4;
-            bmp.bgra[idx + 0] = b;
-            bmp.bgra[idx + 1] = g;
-            bmp.bgra[idx + 2] = r;
-            bmp.bgra[idx + 3] = 242;
-        }
-    }
     return bmp;
 }
 
@@ -646,13 +608,7 @@ void GenieMinimizeOverlay::CacheWindowSnapshot(HWND hwnd) {
             ++cur;
         }
     }
-    while (m_cache.size() > 6) {
-        auto oldest = m_cache.begin();
-        for (auto it = m_cache.begin(); it != m_cache.end(); ++it) {
-            if (it->second.tickMs < oldest->second.tickMs) oldest = it;
-        }
-        m_cache.erase(oldest);
-    }
+    TrimSnapshotCache(m_cache, 6);
 }
 
 float GenieMinimizeOverlay::ClampDurationSec(float seconds) {
@@ -752,13 +708,7 @@ void GenieMinimizeOverlay::SaveMinimizedSnapshot(HWND hwnd, const IconBitmap& bm
             ++it;
         }
     }
-    while (m_minimizedSnaps.size() > 12) {
-        auto oldest = m_minimizedSnaps.begin();
-        for (auto it = m_minimizedSnaps.begin(); it != m_minimizedSnaps.end(); ++it) {
-            if (it->second.tickMs < oldest->second.tickMs) oldest = it;
-        }
-        m_minimizedSnaps.erase(oldest);
-    }
+    TrimSnapshotCache(m_minimizedSnaps, 12);
 }
 
 bool GenieMinimizeOverlay::MinimizeWindowWithGenie(HWND hwnd, int targetScreenX, int targetScreenY,
@@ -779,12 +729,7 @@ bool GenieMinimizeOverlay::MinimizeWindowWithGenie(HWND hwnd, int targetScreenX,
         m_cache.erase(hwnd);
     }
 
-    if (snap.Empty()) {
-        if (!GetWindowRect(hwnd, &wr) || (wr.right - wr.left) < 40 || (wr.bottom - wr.top) < 30) {
-            return false;
-        }
-        snap = SynthesizeFallbackSnap(wr.right - wr.left, wr.bottom - wr.top);
-    }
+    if (snap.Empty()) return false;
     const ULONGLONG now = GetTickCount64();
     SaveMinimizedSnapshot(hwnd, snap, wr, targetScreenX, targetScreenY, monitor);
     m_lastAnimatedHwnd = hwnd;
@@ -816,15 +761,7 @@ bool GenieMinimizeOverlay::PlayGenieForMinimizedHwnd(HWND hwnd, int targetScreen
         m_cache.erase(it);
     } else {
         snap = CaptureHwndFast(hwnd, lastRect, true);
-        if (snap.Empty()) {
-            // 外部点击窗口最小化按钮时，EVENT_SYSTEM_MINIMIZESTART 到达瞬间窗口可能已进入 IsIconic 状态，
-            // 通过 GetWindowPlacement 还原最小化前真实矩形并生成轻量化过渡帧，确保 100% 播放神奇沙漏吸入动画！
-            lastRect = ResolveRestoreTargetRect(hwnd, lastRect, monitor);
-            const int rw = lastRect.right - lastRect.left;
-            const int rh = lastRect.bottom - lastRect.top;
-            if (rw < 60 || rh < 45) return false;
-            snap = SynthesizeFallbackSnap(rw, rh);
-        }
+        if (snap.Empty()) return false;
     }
 
     // 即使当前正在播放另一个窗口动画，也必须抢救转存至 m_minimizedSnaps，保证之后恢复必有反向漏斗动画！
@@ -865,10 +802,7 @@ bool GenieMinimizeOverlay::RestoreWindowWithGenie(HWND hwnd, int srcDockX, int s
     if (targetRect.right - targetRect.left < 60 || targetRect.bottom - targetRect.top < 45) {
         return false;
     }
-    if (snap.Empty()) {
-        // 对 MacDock 启动前即处于最小化的窗口生成轻量化毛玻璃卡片，确保 100% 播放连续反向漏斗吐出！
-        snap = SynthesizeFallbackSnap(targetRect.right - targetRect.left, targetRect.bottom - targetRect.top);
-    }
+    if (snap.Empty()) return false;
 
     // 一旦开始恢复，立即解除旧的外部最小化屏蔽，使恢复后马上再最小化 100% 触发漏斗
     if (m_suppressExternalMinHwnd == hwnd) m_suppressExternalMinHwnd = nullptr;
@@ -924,13 +858,9 @@ bool GenieMinimizeOverlay::StartAnimation(IconBitmap bmp, const RECT& srcScreenR
     m_boxW = std::max(120, boxR - boxL);
     m_boxH = std::max(120, boxB - boxT);
 
-    // 1:1 物理像素原生分辨率（仅在超宽 4K 包围盒时平滑封顶），彻底消除非整数缩放引起的边缘模糊与锯齿
-    const float clampScale = std::min(1.0f,
-                                      std::min(static_cast<float>(kMaxSurfaceW) / m_boxW,
-                                               static_cast<float>(kMaxSurfaceH) / m_boxH));
-    const float effScale = mathx::Clamp(clampScale, 0.5f, 1.0f);
-    m_surfW = std::max(64, static_cast<int>(std::lround(m_boxW * effScale)));
-    m_surfH = std::max(64, static_cast<int>(std::lround(m_boxH * effScale)));
+    const SIZE surface = genie_snapshot::PixelSize(m_boxW, m_boxH);
+    m_surfW = surface.cx;
+    m_surfH = surface.cy;
     m_scaleX = static_cast<float>(m_surfW) / static_cast<float>(m_boxW);
     m_scaleY = static_cast<float>(m_surfH) / static_cast<float>(m_boxH);
 
@@ -945,12 +875,6 @@ bool GenieMinimizeOverlay::StartAnimation(IconBitmap bmp, const RECT& srcScreenR
 
     auto abortStart = [&]() -> bool {
         StopAnimation();
-        if (hwndToMinimizeAfterCapture && IsWindow(hwndToMinimizeAfterCapture)) {
-            ShowWindowAsync(hwndToMinimizeAfterCapture, SW_MINIMIZE);
-        }
-        if (hwndToRestoreOnFinish && IsWindow(hwndToRestoreOnFinish)) {
-            Launcher::ActivateWindow(hwndToRestoreOnFinish);
-        }
         return false;
     };
 
@@ -974,7 +898,7 @@ bool GenieMinimizeOverlay::StartAnimation(IconBitmap bmp, const RECT& srcScreenR
 
     try {
         // 先提交首帧像素到 DirectComposition SwapChain 再显示窗口，彻底杜绝首帧空白闪屏！
-        RenderFrame(ComputeMeshProgress(0.0f, m_reverse));
+        if (!RenderFrame(ComputeMeshProgress(0.0f, m_reverse))) return abortStart();
     } catch (...) {
         return abortStart();
     }
@@ -993,14 +917,14 @@ bool GenieMinimizeOverlay::StartAnimation(IconBitmap bmp, const RECT& srcScreenR
     return true;
 }
 
-void GenieMinimizeOverlay::RenderFrame(float t) {
-    if (!m_active || !m_srcSrv || !m_swapChain || !m_host || !m_gfx) return;
+bool GenieMinimizeOverlay::RenderFrame(float t) {
+    if (!m_active || !m_srcSrv || !m_swapChain || !m_host || !m_gfx) return false;
 
     ID3D11Device* d3d = m_gfx->D3DDevice();
-    if (!d3d || d3d != m_boundD3D) return;
+    if (!d3d || d3d != m_boundD3D) return false;
     winrt::com_ptr<ID3D11DeviceContext> d3dCtx;
     d3d->GetImmediateContext(d3dCtx.put());
-    if (!d3dCtx) return;
+    if (!d3dCtx) return false;
 
     LARGE_INTEGER f0{}, f1{};
     QueryPerformanceCounter(&f0);
@@ -1037,7 +961,7 @@ void GenieMinimizeOverlay::RenderFrame(float t) {
     }();
 
     D3D11_MAPPED_SUBRESOURCE mappedVb{};
-    if (FAILED(d3dCtx->Map(m_vb.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedVb))) return;
+    if (FAILED(d3dCtx->Map(m_vb.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedVb))) return false;
     auto* verts = static_cast<GenieVertex*>(mappedVb.pData);
 
     const float skewPow = 1.0f + 0.22f * slidePhase;
@@ -1121,7 +1045,8 @@ void GenieMinimizeOverlay::RenderFrame(float t) {
     d3dCtx->Unmap(m_vb.get(), 0);
 
     D3D11_MAPPED_SUBRESOURCE mappedCb{};
-    if (SUCCEEDED(d3dCtx->Map(m_cb.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedCb))) {
+    if (FAILED(d3dCtx->Map(m_cb.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedCb))) return false;
+    {
         auto* cb = static_cast<GenieConstants*>(mappedCb.pData);
         cb->invSurfW = 1.0f / static_cast<float>(std::max(1, m_surfW));
         cb->invSurfH = 1.0f / static_cast<float>(std::max(1, m_surfH));
@@ -1131,7 +1056,7 @@ void GenieMinimizeOverlay::RenderFrame(float t) {
     }
 
     winrt::com_ptr<ID3D11Texture2D> backBuf;
-    if (FAILED(m_swapChain->GetBuffer(0, IID_PPV_ARGS(backBuf.put()))) || !backBuf) return;
+    if (FAILED(m_swapChain->GetBuffer(0, IID_PPV_ARGS(backBuf.put()))) || !backBuf) return false;
 
     winrt::com_ptr<ID3D11RenderTargetView> directBackRtv;
     ID3D11RenderTargetView* rtv = nullptr;
@@ -1139,7 +1064,7 @@ void GenieMinimizeOverlay::RenderFrame(float t) {
         rtv = m_msaaRtv.get();
     } else {
         if (FAILED(d3d->CreateRenderTargetView(backBuf.get(), nullptr, directBackRtv.put())) || !directBackRtv) {
-            return;
+            return false;
         }
         rtv = directBackRtv.get();
     }
@@ -1192,13 +1117,14 @@ void GenieMinimizeOverlay::RenderFrame(float t) {
     }
 
     // 零 D2D 拷贝直出 DirectComposition 翻转队列（SyncInterval=0，外层 FrameClock 统一 VSync 节拍）
-    m_swapChain->Present(0, 0);
+    if (m_swapChain->Present(0, 0) != S_OK) return false;
 
     QueryPerformanceCounter(&f1);
     const double ms = static_cast<double>(f1.QuadPart - f0.QuadPart) * 1000.0 /
                       static_cast<double>(std::max<LONGLONG>(1, m_qpcFreq.QuadPart));
     m_frameMsAccum += ms;
     ++m_frameCount;
+    return true;
 }
 
 bool GenieMinimizeOverlay::Step() {

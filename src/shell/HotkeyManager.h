@@ -314,6 +314,9 @@ inline bool ReconcileWinKeyState(bool& cachedLWin, bool& cachedRWin, bool asyncL
     return true;
 }
 
+// 使用未分配的虚拟键抑制开始菜单。部分 Windows 11 版本会在 Win 按住时把 F24 识别为截图快捷键。
+constexpr WORD WinChordMaskVk() { return 0xE8; }
+
 }  // namespace hotkey_logic
 
 // 非侵入式 macOS 全局快捷键 + Win+1..9 槽位切换 + 快捷分屏（键盘+鼠标侧键）+ 可选台前调度替代原生 Alt+Tab + 屏幕热角。

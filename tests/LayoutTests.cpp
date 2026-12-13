@@ -45,6 +45,7 @@
 #include "stage/StageLogic.h"
 #include "ui/AndroidMirrorLogic.h"
 #include "ui/DesktopBoxLogic.h"
+#include "ui/GenieSnapshotLogic.h"
 #include "ui/LaunchpadLogic.h"
 #include "ui/LunarCalendarLogic.h"
 #include "ui/MacAppIcons.h"
@@ -3015,6 +3016,9 @@ void TestV3511FiveCriticalFixes() {
         CHECK(tray_wake::IsWeChatTrueMainWindowCandidate(L"Qt51514QWindowIcon", L"微信", 849, 669));
     }
 
+    // 实测此键可抑制开始菜单，且不会像 Win+F24 那样触发全屏截图遮罩。
+    static_assert(hotkey_logic::WinChordMaskVk() == 0xE8);
+
     // 2) 锁屏 Win+L 解锁后 Win 键卡死修复：以实时硬件键态 + 锁屏门闩双保险，彻底避免按 1-9 / 输入法选词误触 Dock
     {
         bool cachedLWin = false;
@@ -4744,7 +4748,24 @@ void TestWidgetSizeDimensions() {
     std::printf("Widget size dimension tests passed.\n");
 }
 
+void TestGenieSnapshotQuality() {
+    const auto landscape = genie_snapshot::PixelSize(3840, 2160);
+    CHECK(landscape.cx == 3840 && landscape.cy == 2160);
+    const auto portrait = genie_snapshot::PixelSize(2160, 3840);
+    CHECK(portrait.cx == 2160 && portrait.cy == 3840);
+    const auto large = genie_snapshot::PixelSize(7680, 4320);
+    CHECK(large.cx == 3840 && large.cy == 2160);
+
+    // A bright title bar can survive when capture of the entire client area fails.
+    std::vector<uint32_t> pixels(160 * 100, 0);
+    std::fill_n(pixels.begin(), 160 * 10, 0x00FFFFFFu);
+    CHECK(!genie_snapshot::HasWindowContent(pixels.data(), 160, 100));
+    std::fill(pixels.begin(), pixels.end(), 0x00181818u);
+    CHECK(genie_snapshot::HasWindowContent(pixels.data(), 160, 100));
+}
+
 int main() {
+    TestGenieSnapshotQuality();
     SandboxGuard sandboxGuard;
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     TestSpringRefreshIndependence();

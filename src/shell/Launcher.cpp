@@ -6,6 +6,7 @@
 #include "core/StringUtil.h"
 #include "shell/AppResolver.h"
 #include "shell/GameWindowLogic.h"
+#include "shell/HotkeyManager.h"
 #include "shell/Launcher.h"
 #include "shell/TrayBridge.h"
 #include "shell/TrayWakeLogic.h"
@@ -1262,7 +1263,7 @@ bool Launcher::ActivateWindow(HWND hwnd, HMONITOR targetMonitor, bool forceMaxim
     if (!fgOk || GetForegroundWindow() != target) {
         INPUT dummy{};
         dummy.type = INPUT_KEYBOARD;
-        dummy.ki.wVk = VK_F24;
+        dummy.ki.wVk = hotkey_logic::WinChordMaskVk();
         dummy.ki.dwFlags = KEYEVENTF_KEYUP;
         SendInput(1, &dummy, sizeof(dummy));
         AllowSetForegroundWindow(ASFW_ANY);
