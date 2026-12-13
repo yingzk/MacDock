@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
-inline constexpr wchar_t kMacDockVersionStr[] = L"4.0.2";
+inline constexpr wchar_t kMacDockVersionStr[] = L"4.1.0";
 
 namespace winrt::Windows::Data::Json { struct JsonObject; }
 

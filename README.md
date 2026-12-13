@@ -1,16 +1,16 @@
 <div align="center">
 
-# MacDock v4.0.2 — Windows 原生高刷液态玻璃 macOS 桌面套件
+# MacDock v4.1.0 — Windows 原生高刷液态玻璃 macOS 桌面套件
 
 **纯原生 C++20 · Direct3D 11 · Direct2D 1.1 · Windows.UI.Composition · 零 Electron · 主程序 ~4.8 MB · 低静默开销**
 
-[![Release](https://img.shields.io/badge/Version-v4.0.2-0A84FF?style=for-the-badge)](https://github.com/wanghcongcong-lulu/MacDock/releases/latest)
+[![Release](https://img.shields.io/badge/Version-v4.1.0-0A84FF?style=for-the-badge)](https://github.com/wanghcongcong-lulu/MacDock/releases/latest)
 [![Stars](https://img.shields.io/github/stars/wanghcongcong-lulu/MacDock?style=for-the-badge&color=FF9F0A)](https://github.com/wanghcongcong-lulu/MacDock/stargazers)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-5E5CE6?style=for-the-badge)](https://macdock-win.pages.dev)
 [![Binary Size](https://img.shields.io/badge/Core-4.8%20MB-30D158?style=for-the-badge)](#为什么选择-macdock)
 [![License](https://img.shields.io/badge/License-MIT-BF5AF2?style=for-the-badge)](LICENSE)
 
-[🌐 官方主页与高速直连](https://macdock-win.pages.dev) · [⬇️ GitHub Releases](https://github.com/wanghcongcong-lulu/MacDock/releases/latest) · [📋 v4.0.2 更新日志](changelogs/CHANGELOG-v4.0.2.md) · [🎬 观看旗舰宣传片](https://macdock-win.pages.dev/#promo-video) · [English](README_EN.md)
+[🌐 官方主页与高速直连](https://macdock-win.pages.dev) · [⬇️ GitHub Releases](https://github.com/wanghcongcong-lulu/MacDock/releases/latest) · [📋 v4.1.0 更新日志](changelogs/CHANGELOG-v4.1.0.md) · [🎬 观看旗舰宣传片](https://macdock-win.pages.dev/#promo-video) · [English](README_EN.md)
 
 > 独立开发与版权署名：**爱运动的Cc**
 
@@ -22,7 +22,7 @@
 
 市面上的桌面美化软件动辄上百 MB，套壳浏览器吃内存、玩游戏掉帧，甚至修改系统底层文件引发兼容问题。
 
-**MacDock v4.0.2** 核心主程序全链路采用 **原生 C++20 + Win32 + Direct3D 11 + Direct2D 1.1 + Windows.UI.Composition** 与静态 CRT（`/MT` + `/guard:cf`）编译，**主程序 `MacDock.exe` 仅 ~4.8 MB（官方旗舰安装包包含 44 款高清壁纸索引、独立灵动岛与双生态无线镜像工具仅 ~20 MB）**，原生适配 **60Hz / 120Hz / 144Hz / 240Hz** 高刷新率屏幕，内置自宿主防砖守护与笔记本独显 `D3` 休眠零唤醒保护，不修改任何系统文件，退出即无损还原 Windows 原貌。
+**MacDock v4.1.0** 核心主程序全链路采用 **原生 C++20 + Win32 + Direct3D 11 + Direct2D 1.1 + Windows.UI.Composition** 与静态 CRT（`/MT` + `/guard:cf`）编译，**主程序 `MacDock.exe` 仅 ~4.8 MB（官方旗舰安装包包含 44 款高清壁纸索引、独立灵动岛与双生态无线镜像工具仅 ~20 MB）**，原生适配 **60Hz / 120Hz / 144Hz / 240Hz** 高刷新率屏幕，内置自宿主防砖守护与笔记本独显 `D3` 休眠零唤醒保护，不修改任何系统文件，退出即无损还原 Windows 原貌。
 
 ---
 
@@ -42,8 +42,7 @@
 
 | 版本 | 文件名 | 大小 | SHA-256 |
 |---|---|---|---|
-| **官方旗舰安装版（推荐）** | `MacDock-Setup-4.0.2-x64.exe` | `20.16 MB` | `3450DD1418D519EAB4556F941557381731E2C4E8BAD44DEDB5251D3703365760` |
-| **绿色免安装便携版** | `MacDock-v4.0.2-win64-portable.zip` | `19.04 MB` | `A4052FFEF547644548726564DE2AC470EE495AD8F1C186A4C75E6705C521D018` |
+| **官方旗舰安装版（推荐）** | `MacDock-Setup-4.1.0-x64.exe` | `20.27 MB` | `183864D2823C2AF7EB14653F825CB50BB418EA76D4D6564BB7C29E110136C635` |
 
 - 🌐 **官方网站高速直连**：[https://macdock-win.pages.dev/#download](https://macdock-win.pages.dev/#download)
 - 📦 **GitHub Releases**：[https://github.com/wanghcongcong-lulu/MacDock/releases/tag/v4.0.2](https://github.com/wanghcongcong-lulu/MacDock/releases/tag/v4.0.2)
@@ -113,7 +112,7 @@
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Clean
 
 # 打包官方旗舰安装包（自动执行回归单测、CFG/PE 导入表安全审计与清单哈希生成）
-powershell -ExecutionPolicy Bypass -File .\package_release.ps1 -Version 4.0.2 -Clean
+powershell -ExecutionPolicy Bypass -File .\package_release.ps1 -Version 4.1.0 -Clean
 ```
 
 ---

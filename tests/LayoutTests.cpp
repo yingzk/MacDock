@@ -1275,11 +1275,11 @@ void TestV345LaunchpadMaximizedAutoHideAndRemoteReadClear() {
         CHECK(!defCfg.hideOnMaximized);
         CHECK(!defCfg.iphoneMirrorAutoCrop);
         CHECK(defCfg.launchpadCustomApps.empty());
-        CHECK(std::wstring(kMacDockVersionW) == L"4.0.2");
+        CHECK(std::wstring(kMacDockVersionW) == L"4.1.0");
         CHECK(std::wstring(kMacDockVersionStr) == std::wstring(kMacDockVersionW));
         UpdateChecker uc;
         CHECK(uc.Status().currentVersion == std::wstring(kMacDockVersionStr));
-        CHECK(UpdateChecker::CompareSemver(kMacDockVersionStr, L"4.0.2") == 0);
+        CHECK(UpdateChecker::CompareSemver(kMacDockVersionStr, L"4.1.0") == 0);
 
         // 无损备份并验证 JSON 持久化往返（launchpadCustomApps + hideOnMaximized + Bug 2 灵动岛固定不复活）
         const std::wstring liveCfgPath = DockConfig::ConfigPath();
@@ -4045,8 +4045,8 @@ void TestV364TwelveFixesAndRegressions() {
 void TestV400SeventeenUpgradesAndRegressions() {
     // 1) 版本号与 4.0.0 全链路一致性
     {
-        CHECK(std::wstring(kMacDockVersionW) == L"4.0.2");
-        CHECK(UpdateChecker::CompareSemver(kMacDockVersionStr, L"4.0.2") == 0);
+        CHECK(std::wstring(kMacDockVersionW) == L"4.1.0");
+        CHECK(UpdateChecker::CompareSemver(kMacDockVersionStr, L"4.1.0") == 0);
         CHECK(UpdateChecker::CompareSemver(L"3.6.4", L"4.0.0") < 0);
     }
 

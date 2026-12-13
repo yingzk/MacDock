@@ -5,7 +5,7 @@
     powershell -ExecutionPolicy Bypass -File .\package_release.ps1 -Version 4.0.0 -Clean -InstallLive
 #>
 param(
-    [string]$Version = '4.0.2',
+    [string]$Version = '4.1.0',
     [string]$ReleaseNotes = '',
     [string]$SignThumbprint = $env:MACDOCK_SIGN_THUMBPRINT,
     [switch]$Clean,
